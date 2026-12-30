@@ -42,3 +42,7 @@ cd skills/score-to-midi
 uv run pytest
 ```
 楽譜の PDF、書き起こし、MIDI は、デモ以外はコミットしません(`.gitignore` 済み)。
+
+## ライセンス
+[MIT License](LICENSE) です。ただし `demo/` の中身(楽譜、書き起こし、MIDI、再現譜)は
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) です。出典は[デモの README](demo/brahms_wiegenlied/README.md) にあります。

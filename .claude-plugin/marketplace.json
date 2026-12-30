@@ -8,6 +8,7 @@
       "source": "./skills/score-to-midi",
       "version": "0.1.1",
       "description": "Transcribe a sheet-music PDF (engraved or scanned) into MIDI: image analysis for pitches, visual reading for rhythm, automatic cross-checking",
+      "license": "MIT",
       "category": "music"
     }
   ]
