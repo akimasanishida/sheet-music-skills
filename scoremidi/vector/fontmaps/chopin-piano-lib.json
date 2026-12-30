@@ -1,0 +1,11 @@
+{
+ "description": "Music font used by chopin-piano library PDFs (PScript5/Distiller, font 'CIDFont+F1'). Identified from the Op.10-1 contact sheet.",
+ "fonts": {
+  "CIDFont+F1": {
+   "170": "head_filled", "90": "head_whole", "213": "head_half",
+   "162": "rest_16", "6": "sharp", "69": "flat", "81": "natural", "33": "accent",
+   "126": "ped", "13": "ped_up", "160": "ottava", "11": "paren_l", "12": "paren_r",
+   "9": "clef_G", "34": "clef_F", "70": "time_C", "73": "dyn_f"
+  }
+ }
+}

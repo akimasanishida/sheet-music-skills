@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# scores, transcriptions and output stay local
+scores/
+rendered/
+*.pdf
+*.mid
+*.mp3
+*.wav

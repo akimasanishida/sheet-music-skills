@@ -1,0 +1,22 @@
+# invented ensemble for test_players.py (no real score behind it)
+name: players_test
+pdf: none.pdf
+pages: [1]
+mode: raster
+default_clefs: [G, G, F]
+parts:
+  Hn12: {staff: 0, program: 60, channel: 0, transpose: -7, transpose_diatonic: -4}
+  Vn1: {staff: 1, program: 48, channel: 1}
+  Vc: {staff: 2, program: 48, channel: 2, clef: F}
+players:
+  keyswitch:
+    below: 0.24
+    below_loud: 0.45
+    loud: 90
+    tracks: {Vn1: {long: 0, short: 1, trem: 3}, Vc: {long: 0, short: 1, trem: 3}}
+  tracks:
+    Hn1: {program: 60, track: Horn 1}
+    Hn2: {program: 60, track: Horn 2}
+    Vn1: {program: 48, track: Violins 1}
+    Vc: {program: 48, track: Cellos}
+  parts: {Hn12: [Hn1, Hn2], Vn1: [Vn1], Vc: [Vc]}
