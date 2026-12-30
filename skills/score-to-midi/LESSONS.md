@@ -87,6 +87,7 @@
 - Trills are expanded as 32nds from the upper diatonic neighbour; staccato = 50 %, legato default 95 %.
 - `verify` does not see a trill's upper note. In a key with sharps or flats list all `:tr` tokens without `u` and compare the
   neighbour with the key signature (six wrong ones survived in Meistersinger m113-115, A major: B4 needs `uC#5`).
+- A turn over a note: three `g` tokens before it (`Eb5:1/8:g D5:1/8:g C5:1/8:g D5:.75`); `verify` does not compare them.
 - Trill endings printed as small notes are trailing grace notes: they shorten the trill, not the next
   bar (`D5:4:tr C5:1/4:g D5:1/4:g`, K.545 m70).
 - Repeats: `repeat_start`/`repeat_end` + `expand_repeats: true`; check the MIDI length:

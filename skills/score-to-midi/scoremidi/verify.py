@@ -50,16 +50,18 @@ def _second(a, b):
     return any(abs(u - v) == 1 for u in a for v in b)
 
 
-def group_detected(items, dense=False):
+def group_detected(items, dense=False, near=0.6):
     """Heads at (nearly) the same x form one chord. A second inside a chord is engraved with one head
     on each side of the stem (~1 head width apart): an item <= 1.35 sp right of the previous group and
-    a second away from one of its heads joins that group."""
+    a second away from one of its heads joins that group.
+    near: heads closer than this (staff spaces) sound together. Vector pages have exact positions: seconds and heads of
+    a second voice lie up to 1.26 sp apart, different onsets at least 1.45 sp."""
     out = []
     for it in items:
-        if out and (it['x'] - out[-1][0] < 0.6 * it['sp']
+        if out and (it['x'] - out[-1][0] < near * it['sp']
                     or (dense and it['x'] - out[-1][3] < 1.35 * it['sp'] and _second(it['dias'], out[-1][1])
                         and not out[-1][4])):
-            out[-1][4] = out[-1][4] or it['x'] - out[-1][0] >= 0.6 * it['sp']
+            out[-1][4] = out[-1][4] or it['x'] - out[-1][0] >= near * it['sp']
             out[-1][3] = it['x']
             out[-1][1].extend(it['dias'])
         else:
@@ -107,7 +109,7 @@ def run(score: Score, rng=None, log=print, verbose=False):
             a = trans.get(sidx, [])
             items = [it for it in det.get(sidx, [])
                      if not any(st == sidx and abs(it['x'] - X) <= 0.5 * it['sp'] for st, X in M.ignore)]
-            b = group_detected(items, dense[T['page']])
+            b = group_detected(items, dense[T['page']], 1.3 if meta_modes[T['page']] == 'vector' else 0.6)
             if [d for _, d in a] != [d for _, d, _ in b]:
                 problems += 1
                 k = next((i for i, (u, v) in enumerate(zip(a, b)) if u[1] != v[1]), min(len(a), len(b)))
@@ -120,7 +122,7 @@ def run(score: Score, rng=None, log=print, verbose=False):
         for (o1, x1, s1, sp), (o2, x2, s2, _) in zip(pts, pts[1:]):
             if o2 > o1 and x2 <= x1 + 0.1 * sp:
                 log(f'm{m}: RHYTHM onset {o1}(staff{s1})@{int(x1)} -> {o2}(staff{s2})@{int(x2)}: x does not increase'); problems += 1
-            if o2 == o1 and abs(x2 - x1) > 0.75 * sp:
+            if o2 == o1 and abs(x2 - x1) > (1.3 if meta_modes[T['page']] == 'vector' else 0.75) * sp:
                 log(f'm{m}: RHYTHM onset {o1} misaligned staff{s1}@{int(x1)} vs staff{s2}@{int(x2)}'); problems += 1
         if len(pts) >= 4 and len(set(p[0] for p in pts)) >= 3:
             o = np.array([float(p[0]) for p in pts]); x = np.array([p[1] for p in pts])

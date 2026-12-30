@@ -2,10 +2,15 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-# scores, transcriptions and output stay local
+# scores, transcriptions and output stay local ...
 scores/
 rendered/
+work/
+out/
 *.pdf
 *.mid
 *.mp3
 *.wav
+# ... except the CC0 demo
+!demo/*/*.pdf
+!demo/*/*.mid

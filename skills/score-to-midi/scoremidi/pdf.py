@@ -68,7 +68,7 @@ class _Collector(PDFTextDevice):
         x, y = apply_matrix_pt(matrix, (0, rise))
         size = fontsize * abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]) ** 0.5
         name = font.fontname.decode('latin-1') if isinstance(font.fontname, bytes) else str(font.fontname)
-        self.glyphs.append(dict(font=name, size=round(size, 2), gid=cid, x=round(x, 2), y=round(y, 2)))
+        self.glyphs.append(dict(font=name, size=round(size, 2), gid=cid, uni=_unicode(font, cid), x=round(x, 2), y=round(y, 2)))
         return font.char_width(cid) * fontsize * scaling
 
     def paint_path(self, graphicstate, stroke, fill, evenodd, path):
@@ -105,6 +105,14 @@ class _Collector(PDFTextDevice):
                 self.H.append((ay, min(ax, bx), max(ax, bx)))
             elif abs(ax - bx) < 0.3:
                 self.V.append((ax, min(ay, by), max(ay, by)))
+
+
+def _unicode(font, cid):
+    try:
+        u = font.to_unichr(cid)
+    except Exception:               # no Unicode table in the font
+        return None
+    return f'U+{ord(u):04X}' if len(u) == 1 else None
 
 
 def _points(seg):

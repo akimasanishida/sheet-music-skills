@@ -2,7 +2,7 @@
 
 The parent runs `analyze` for all pages first, writes score.yaml (parts, per-part clefs, staff_maps,
 page-start clefs) and the page table, then sends this prompt once per page (pages run in parallel).
-Fill the `{...}`: `{REPO}` = repository of the skill, `{YAML}` = absolute path of score.yaml, `{SCORE_DIR}` = its folder,
+Fill the `{...}`: `{SKILL}` = the skill folder, `{YAML}` = absolute path of score.yaml, `{SCORE_DIR}` = its folder,
 `{NN}` = page number with two digits, `{A}`/`{B}` = first and last measure of the page (printed by `analyze`).
 Facts every worker needs (instrument names of the print and their transpositions, key changes, pages with two systems)
 go into `{SCORE_DIR}/NOTES.md`, for example: "Cl in B: sounds a tone lower; horns in F: a fifth lower; Cb an octave lower;
@@ -10,9 +10,9 @@ E major from p14; p14 has two systems, measures continue from the upper to the l
 
 ```
 You transcribe page {PAGE} (measures m{A}-m{B}) of a score into the scoremidi text format and verify it.
-Repository: {REPO} (run everything from there with `uv run scoremidi ...`). Config: {YAML}.
+Skill folder: {SKILL} (run everything from there with `uv run scoremidi ...`). Config: {YAML}.
 Never use OMR software. Analysis is done: do NOT run `analyze`, do NOT edit score.yaml, NOT touch other
-pages' files. Read first: {REPO}/.claude/skills/score-to-midi/NOTATION.md, LESSONS.md and SKILL.md
+pages' files. Read first: {SKILL}/NOTATION.md, LESSONS.md and SKILL.md
 section "Dense orchestral pages". If other pages in {SCORE_DIR}/pages/ are finished, copy their style.
 Read {SCORE_DIR}/NOTES.md if it exists.
 Parts and staves of this page: {YAML} (`parts`: clef, transposition; `staff_maps: p{PAGE}` = printed

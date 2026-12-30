@@ -1,0 +1,14 @@
+{
+  "name": "sheet-music-skills",
+  "description": "Claude Code skills for sheet music",
+  "owner": { "name": "akimasanishida" },
+  "plugins": [
+    {
+      "name": "score-to-midi",
+      "source": "./skills/score-to-midi",
+      "version": "0.1.0",
+      "description": "Transcribe a sheet-music PDF (engraved or scanned) into MIDI: image analysis for pitches, visual reading for rhythm, automatic cross-checking",
+      "category": "music"
+    }
+  ]
+}

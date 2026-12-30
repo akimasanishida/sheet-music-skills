@@ -1,0 +1,12 @@
+{
+ "description": "Standard music fonts (SMuFL: e.g. Leland and Bravura, used by MuseScore and Dorico) whose PDF keeps the Unicode values. Glyphs are found by code point, whatever the font is called.",
+ "fonts": {},
+ "smufl": {
+  "U+E0A0": "head_whole", "U+E0A2": "head_whole", "U+E0A3": "head_half", "U+E0A4": "head_filled",
+  "U+E260": "flat", "U+E261": "natural", "U+E262": "sharp", "U+E263": "double_sharp", "U+E264": "double_flat",
+  "U+E050": "clef_G", "U+E062": "clef_F", "U+E05C": "clef_C", "U+E08A": "time_C", "U+E08B": "time_cut",
+  "U+E4E3": "rest_1", "U+E4E4": "rest_2", "U+E4E5": "rest_4", "U+E4E6": "rest_8", "U+E4E7": "rest_16", "U+E4E8": "rest_32",
+  "U+E1E7": "dot", "U+E4A0": "accent", "U+E4C0": "fermata", "U+E566": "trill", "U+E567": "turn", "U+E56C": "mordent",
+  "U+E520": "dyn_p", "U+E521": "dyn_m", "U+E522": "dyn_f"
+ }
+}

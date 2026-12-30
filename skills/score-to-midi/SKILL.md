@@ -1,16 +1,16 @@
 ---
 name: score-to-midi
-description: Convert a sheet-music PDF (vector-engraved or scanned) into an accurate MIDI file with the scoremidi toolkit of this repository — image analysis for pitches, zoomed visual reading for rhythm, automatic cross-verification until 0 problems. Use for requests like "楽譜を MIDI に", "この PDF の楽譜を MIDI にして", "score PDF to MIDI", transcribing pages of a piano, chamber or orchestral score. Never use OMR engines (Audiveris, oemer, ...).
+description: Convert a sheet-music PDF (vector-engraved or scanned) into an accurate MIDI file with the bundled scoremidi toolkit — image analysis for pitches, zoomed visual reading for rhythm, automatic cross-verification until 0 problems. Use for requests like "楽譜を MIDI に", "この PDF の楽譜を MIDI にして", "score PDF to MIDI", transcribing pages of a piano, chamber or orchestral score. Never use OMR engines (Audiveris, oemer, ...).
 ---
 
 # Score PDF → MIDI (hybrid workflow)
 
-This file is a set of instructions; the reading itself is done by the Python package `scoremidi/` in the same repository.
-`REPO` = three levels above the real path of this skill's folder (`readlink -f` it: the folder may be a symlink).
-Commands below are written `uv run scoremidi ...`, which works inside REPO; from any other directory use
-`uv run --project "$REPO" scoremidi ...`. The same holds for the scripts: `uv run --project "$REPO" python <this folder>/scripts/<x>.py`.
-A score lives in `scores/<name>/` below the current directory (inside REPO that folder is ignored by git: never commit
-score PDFs or transcriptions there). Reference files:
+This file is a set of instructions; the reading itself is done by the Python package `scoremidi/` in the same folder, run with uv.
+`SKILL` = this folder: `${CLAUDE_SKILL_DIR}` (if that is not filled in, the folder this file was read from).
+Commands below are shortened to `uv run scoremidi ...`. Unless the current directory is SKILL, write
+`uv run --project "$SKILL" scoremidi ...`, and for the scripts `uv run --project "$SKILL" python "$SKILL/scripts/<x>.py"`.
+A score lives in `scores/<name>/` below the user's current directory. Do not put scores into SKILL: an installed plugin
+folder is replaced by the next version. Reference files:
 - `NOTATION.md` — transcription text format (tokens, voices, tuplets, grace notes, ties, directives)
 - `LESSONS.md` — pitfalls found on real scores; read before the first transcription of a session
 - `SUBAGENT_PROMPT.md` — the per-page worker prompt for big scores (template)
@@ -35,7 +35,8 @@ Edit `scores/<name>/score.yaml`:
 - `skip_sp`: clef/key zone after a system start, in spaces (`{default: 5.5, p1: 8.5}` per page).
 - `dense`: small-spacing detector mode (auto when staff spacing < 28 px); see LESSONS.md.
 - `bars` overrides per system: `p<page>s<system>: {add: [x...], remove: [x...]}`.
-- Vector PDFs: `fontmap` (see `scoremidi/vector/fontmaps/`). Unknown font → `uv run scoremidi glyphsheet <pdf> --page N`,
+- Vector PDFs: standard (SMuFL) music fonts, as in MuseScore PDFs, are recognised without configuration. Otherwise
+  `fontmap` (see `scoremidi/vector/fontmaps/`); unknown font → `uv run scoremidi glyphsheet <pdf> --page N`,
   identify noteheads/accidentals in the contact sheet, write a new map JSON.
   Keys are character ids as pdfminer reports them (CID, or the character code in simple fonts).
 
@@ -111,7 +112,7 @@ Context is the bottleneck. The parent:
    pages that omit staves), runs `analyze` once for all pages, fixes systems/bars globally;
 2. writes the page table (`analyze` prints it; keep it as `measures_per_page.md`) and checks every
    page's bar count against the print;
-3. (Sonnet 5.6 is accurate enough and about 1/3 of the Opus cost; headless resumable workers: `scripts/run_pages.sh <score.yaml> <parallel> <page>...`)
+3. (Sonnet 5.6 is accurate enough and about 1/3 of the Opus cost; headless resumable workers: `$SKILL/scripts/run_pages.sh <score.yaml> <parallel> <page>...`)
    dispatches **one subagent per page** with the prompt in `SUBAGENT_PROMPT.md` (fill the `{...}`);
    pages are independent and can run in parallel;
 4. each worker writes only `pages/p<NN>.txt` (score.yaml: `transcription: [pages/p*.txt]`) and reports

@@ -27,6 +27,10 @@ def load_fontmap(name_or_path) -> dict:
     return json.loads(p.read_text())
 
 
+def default_fontmap(glyphs) -> str:
+    return 'smufl' if any(g.get('uni') in ('U+E0A2', 'U+E0A3', 'U+E0A4') for g in glyphs) else 'chopin-piano-lib'
+
+
 def _font_key(font: str) -> str:
     return font.split('+', 1)[1] if '+' in font and len(font.split('+', 1)[0]) == 6 else font
 
@@ -63,7 +67,19 @@ def contact_sheet(pdf, page_no, out_png, fonts=None, per=3):
     return {f'{k[0]}:{k[2]}': len(v) for k, v in sorted(groups.items())}
 
 
+def join_lines(H, gap=1.0):
+    """Staff lines drawn bar by bar (MuseScore) -> one line per staff line."""
+    out = []
+    for y, a, b in sorted(H, key=lambda h: (round(h[0], 1), h[1])):
+        if out and abs(out[-1][0] - y) < 0.15 and a - out[-1][2] <= gap:
+            out[-1] = (out[-1][0], out[-1][1], max(out[-1][2], b))
+        else:
+            out.append((y, a, b))
+    return out
+
+
 def staves_from_lines(H, page_width):
+    H = join_lines(H)
     ys = sorted(set(round(y, 1) for y, a, b in H if b - a > 0.3 * page_width))
     staves, i = [], 0
     while i <= len(ys) - 5:
@@ -99,7 +115,15 @@ def systems_and_bars(staves, V, staves_per_system=None, overrides=None):
         sts = [staves[k] for k in sysx]
         sp = np.mean([s['sp'] for s in sts])
         yt, yb = top(sts[0]), bot(sts[-1])
-        xs = sorted(set(round(x, 1) for x, y0, y1 in V if y0 <= yt + 1 and y1 >= yb - 1))
+        xs = set(round(x, 1) for x, y0, y1 in V if y0 <= yt + 1 and y1 >= yb - 1)
+        # barlines interrupted between staves (voice | piano): pieces that end on staff edges and together cover every staff
+        edges = [e for s in sts for e in (top(s), bot(s))]
+        pieces = [(x, y0, y1) for x, y0, y1 in V if all(min(abs(y - e) for e in edges) < 0.6 for y in (y0, y1))]
+        for x in {round(p[0], 1) for p in pieces}:
+            at = [p for p in pieces if abs(p[0] - x) < 0.3]
+            if all(any(y0 <= top(s) + 1 and y1 >= bot(s) - 1 for _, y0, y1 in at) for s in sts):
+                xs.add(x)
+        xs = sorted(xs)
         bars = []
         for x in xs:
             if bars and x - bars[-1] < 1.2 * sp:
@@ -120,17 +144,21 @@ def systems_and_bars(staves, V, staves_per_system=None, overrides=None):
 
 
 def heads_and_symbols(glyphs, staves, fontmap):
-    fm = fontmap['fonts']
+    fm, smufl = fontmap['fonts'], fontmap.get('smufl', {})
+    full = max([g['size'] for g in glyphs if smufl.get(g.get('uni'), '').startswith('head_')], default=0)
     heads, symbols = [], []
     for g in glyphs:
-        kind = fm.get(g['font'], {}).get(str(g['gid']))
+        kind = fm.get(g['font'], {}).get(str(g['gid'])) or smufl.get(g.get('uni'))
         if kind is None:
             continue
         k = nearest_staff(staves, g['x'], g['y'])
         if k is None:
             continue
         rec = dict(x=g['x'], y=g['y'], staff=k, pos=round(staff_pos(staves[k], g['x'], g['y']), 2))
-        if kind.startswith('head_'):
+        if kind.startswith('head_') and kind == smufl.get(g.get('uni')) and g['size'] < 0.8 * full:
+            rec.update(kind='grace')                    # small heads are not compared
+            symbols.append(rec)
+        elif kind.startswith('head_'):
             rec.update(n=1, kind='filled' if kind == 'head_filled' else 'hollow', glyph=kind)
             heads.append(rec)
         else:

@@ -34,11 +34,11 @@ def analyze_page(score: Score, page: int, log=print):
         scale = 1.0
     else:
         dense = False
-        from .vector.glyphs import dump, staves_from_lines, systems_and_bars, heads_and_symbols, load_fontmap
+        from .vector.glyphs import dump, staves_from_lines, systems_and_bars, heads_and_symbols, load_fontmap, default_fontmap
         glyphs, H, V, width = dump(score.pdf, page)
         staves = staves_from_lines(H, width)
         systems = systems_and_bars(staves, V, score.staves_per_system, ov)
-        fm = load_fontmap(score.fontmap or 'chopin-piano-lib')
+        fm = load_fontmap(score.fontmap or default_fontmap(glyphs))
         heads, symbols = heads_and_symbols(glyphs, staves, fm)
         Image.fromarray(pdflib.render(score.pdf, page, 300)).save(d / 'page.png')
         scale = 300 / 72

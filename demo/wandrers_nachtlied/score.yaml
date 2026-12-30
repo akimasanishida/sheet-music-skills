@@ -1,0 +1,18 @@
+name: wandrers_nachtlied
+out_name: Wandrers_Nachtlied
+pdf: score.pdf
+pages: [1]
+mode: auto
+time: 4/4
+tempo: 44            # printed: "Langsam" (no metronome mark)
+staves_per_system: 3
+default_clefs: [G, G, F]
+parts:
+  Voice: {staff: 0, program: 52, channel: 0, track: Voice}
+  RH: {staff: 1, program: 0, channel: 1, track: Piano RH}
+  LH: {staff: 2, program: 0, channel: 2, track: Piano LH}
+clefs:               # clef changes inside the right-hand staff
+- {page: 1, system: 0, staff: 1, x: 112, clef: F}
+- {page: 1, system: 1, staff: 1, x: 373, clef: G}
+- {page: 1, system: 2, staff: 1, x: 364, clef: F}
+transcription: [transcription.txt]
