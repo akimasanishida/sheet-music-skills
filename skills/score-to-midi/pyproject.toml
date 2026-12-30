@@ -1,6 +1,6 @@
 [project]
 name = "scoremidi"
-version = "0.1.0"
+version = "0.1.1"
 description = "Hybrid (image analysis + visual transcription + automatic verification) score PDF to MIDI toolkit"
 requires-python = ">=3.14"
 dependencies = [

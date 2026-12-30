@@ -34,7 +34,7 @@ Claude Code で「`<PDF のパス>` を MIDI にして」と頼みます。
 2分音符・全音符の高さはスキャンの場合に照合の対象外なので、耳でも確認してください。
 
 ## デモ
-[`demo/wandrers_nachtlied/`](demo/wandrers_nachtlied/) に、シューベルトの歌曲(CC0 の楽譜)と、このスキルで作った MIDI があります。
+[`demo/brahms_wiegenlied/`](demo/brahms_wiegenlied/) に、ブラームスの「子守歌」(CC0 の楽譜)と、このスキルで作った MIDI・再現譜があります。
 
 ## 開発
 ```

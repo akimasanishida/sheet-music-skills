@@ -1,0 +1,29 @@
+name: brahms_wiegenlied
+pdf: brahms_wiegenlied_original.pdf
+pages:
+- 1
+mode: auto
+default_clefs:
+- G
+- G
+- F
+tempo: 76
+expand_repeats: true
+parts:
+  Voice:
+    staff: 0
+    program: 0
+    channel: 0
+  RH:
+    staff: 1
+    program: 0
+    channel: 1
+  LH:
+    staff: 2
+    program: 0
+    channel: 2
+clefs: []
+ottava: []
+bars: {}
+transcription:
+- transcription*.txt

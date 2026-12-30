@@ -65,7 +65,7 @@ def main(argv=None):
         parts = {}
         for i, spec in enumerate(args.parts.split(',')):
             n, s = spec.split(':')
-            parts[n] = dict(staff=int(s), program=0, channel=0)
+            parts[n] = dict(staff=int(s), program=0, channel=(i if i < 9 else i + 1) % 16)   # 9 = percussion
         pages = args.pages
         import yaml
         (d / 'score.yaml').write_text(yaml.safe_dump(dict(

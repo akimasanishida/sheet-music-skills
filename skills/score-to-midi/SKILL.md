@@ -26,6 +26,7 @@ uv run scoremidi init <name> <pdf> --pages 1-3 --parts RH:0,LH:1
 Edit `scores/<name>/score.yaml`:
 - `parts`: one entry per part: `staff` (index inside a system, 0 = top), `program`, `channel`,
   `transpose` (written→sounding semitones) and `transpose_diatonic` (steps), `vel_offset`, `legato`, `track`.
+  Give every part its own `channel`: on a shared one a unison cuts the longer note short (voice doubled by the piano).
 - `default_clefs` (per staff index) and `clefs` changes `{page, system, staff, x, clef}` — they persist forward.
   Orchestral scores whose pages omit staves: give each part its own `clef` and write changes as
   `{page, system, part, x, clef}` — they then follow the part through `staff_maps`.

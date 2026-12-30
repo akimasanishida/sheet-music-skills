@@ -14,11 +14,11 @@ DEMO = Path(__file__).resolve().parents[3] / 'demo'
 
 @pytest.mark.skipif(not DEMO.exists(), reason='demo/ is only in the repository')
 def test_demo(tmp_path):
-    d = shutil.copytree(DEMO / 'wandrers_nachtlied', tmp_path / 'd', ignore=shutil.ignore_patterns('work', 'out'))
+    d = shutil.copytree(DEMO / 'brahms_wiegenlied', tmp_path / 'd', ignore=shutil.ignore_patterns('work', 'out'))
     s = load_score(d / 'score.yaml')
     for p in s.pages:
         analyze_page(s, p, log=lambda *a: None)
     msgs = []
     assert verify.run(s, log=msgs.append) == 0, '\n'.join(msgs)
     out, *_ = write(s, tmp_path / 'x.mid')
-    assert note_list(out) == note_list(d / 'wandrers_nachtlied.mid')
+    assert note_list(out) == note_list(d / 'brahms_wiegenlied.mid')
