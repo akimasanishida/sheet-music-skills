@@ -21,4 +21,4 @@ def test_demo(tmp_path):
     msgs = []
     assert verify.run(s, log=msgs.append) == 0, '\n'.join(msgs)
     out, *_ = write(s, tmp_path / 'x.mid')
-    assert note_list(out) == note_list(d / 'Wandrers_Nachtlied.mid')
+    assert note_list(out) == note_list(d / 'wandrers_nachtlied.mid')
