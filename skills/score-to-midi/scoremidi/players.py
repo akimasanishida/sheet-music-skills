@@ -16,7 +16,7 @@ from fractions import Fraction
 
 from .analyze import measures as measure_table
 from .common import Part, Score, midi_of, staff_map
-from .notation import Event
+from .notation import Event, bound
 
 
 def _merge_split_chords(v1, v2):
@@ -56,6 +56,42 @@ def _split_lone_chords(v1, v2):
     return out
 
 
+def _slurs_per_player(new, players):
+    """Write the slurs anew for the players of shared staves: a slur of both players may end in one printed voice only, and would stay
+    open for the other player. Notes marked `bound` (slurred into the next one in the print) stay so while the player has a next note."""
+    last, before = {}, None                        # player -> [(voice's events, index)] of the notes waiting for their next one
+    def close(evs, i):                             # nothing follows: the slur ends here
+        f = evs[i].flags
+        evs[i] = replace(evs[i], flags=f - {'('} if '(' in f else f | {')'})
+    for m in sorted(k for k, M in new.measures.items() if M.voices):
+        voices = new.measures[m].voices
+        for player in players:
+            here = sorted(k for k in voices if k[0] == player)
+            was = last.pop(player, {})
+            if before != m - 1 or not here:
+                for w in was.values(): close(*w)
+                was = {}
+            for k in [k for k in was if k not in here]:       # the voice is not written here: another one takes over
+                to = next((h for h in here if h not in was and not voices[h][0].rest), None)
+                if to: was[to] = was.pop(k)
+                else: close(*was.pop(k))
+            for k in here:
+                evs, on = voices[k], was.get(k)
+                for i, e in enumerate(evs):
+                    if e.rest:
+                        if on: close(*on)
+                        on = None; continue
+                    go = 'bound' in e.flags
+                    f = set(e.flags) - {'(', ')', 'bound'}
+                    if on and (not go or '(' in e.flags): f.add(')')
+                    if go and (not on or '(' in e.flags): f.add('(')
+                    evs[i] = replace(e, flags=f); on = (evs, i) if go else None
+                if on: last.setdefault(player, {})[k] = on
+        before = m
+    for was in last.values():
+        for w in was.values(): close(*w)
+
+
 def expand(score: Score, piece, log=print):
     cfg = score.raw['players']
     parts, ch, port = {}, 0, 0
@@ -69,6 +105,11 @@ def expand(score: Score, piece, log=print):
             o['channel'], o['port'] = ch, port; ch += 1
         parts[name] = Part(name=name, staff=0, **o)
     new = copy.deepcopy(piece)
+    slurred = bound(new)
+    for M in new.measures.values():
+        for evs in M.voices.values():
+            for e in evs:
+                if id(e) in slurred: e.flags.add('bound')
     pos = {t['m']: (t['page'], t['sys']) for t in measure_table(score)}
     state, page, assumed = {}, None, []
     for m in sorted(new.measures):
@@ -76,10 +117,11 @@ def expand(score: Score, piece, log=print):
         if m not in pos: continue
         if pos[m][0] != page: page, state = pos[m][0], {}
         printed = {p for p, i in staff_map(score, *pos[m]).items() if i is not None}
-        used = {}
-        def add(player, evs):
-            used[player] = used.get(player, 0) + 1
-            M.voices[(player, used[player])] = evs
+        def add(player, evs, v=1):                 # a staff of one player keeps its voice numbers: slurs follow them over the barline
+            while (player, v) in M.voices: v += 1
+            M.voices[(player, v)] = evs
+        def partner_printed(who):                  # player 2 has an own staff on this page
+            return any(len(w) == 2 and w[0] is None and w[1] == who[1] and q in printed for q, w in cfg['parts'].items())
         for part, w in cfg['parts'].items():
             if len(w) == 2 and w[0] and {v for p, v in old if p == part} == {1, 2}:
                 one = _merge_split_chords(old[part, 1], old[part, 2])
@@ -88,10 +130,9 @@ def expand(score: Score, piece, log=print):
         for (part, voice), evs in old.items():
             who = cfg['parts'].get(part)
             if who is None: raise SystemExit(f'players.parts: {part} missing')
-            if len(who) == 1: add(who[0], evs); continue
-            if who[0] is None: add(who[1], evs); continue
-            partner = next((q for q, w in cfg['parts'].items() if len(w) == 2 and w[0] is None and w[1] == who[1]), None)
-            if partner in printed: add(who[0], evs); continue
+            if len(who) == 1: add(who[0], evs, voice); continue
+            if who[0] is None: add(who[1], evs, voice); continue
+            if partner_printed(who): add(who[0], evs, voice); continue
             both = len({v for p, v in old if p == part}) > 1
             if both or voice > 1:                       # separate voices
                 # voices 1/2 = players 1/2; a chord inside a voice stays with that player
@@ -116,8 +157,21 @@ def expand(score: Score, piece, log=print):
                 for k in (0, 1):
                     if not (e.grace and sel[k].rest): out[k].append(sel[k])
             for k in (0, 1): add(who[k], out[k])
+        for table in (M.part_dyn, M.ways):         # printed part -> its players
+            old_table = dict(table); table.clear()
+            for part, marks in old_table.items():
+                to = cfg['parts'].get(part, [])
+                if len(to) == 2 and to[0] and partner_printed(to): to = to[:1]
+                for who in to:
+                    if who: table.setdefault(who, []).extend(marks)
         for part, marks in M.players.items():      # also in bars where the part rests or has two voices
             for _, w in sorted(marks): state[part] = w
+    if slurred:
+        shared = {w for who in cfg['parts'].values() if len(who) == 2 and who[0] for w in who}
+        _slurs_per_player(new, [p for p in parts if p in shared])
+        for M in new.measures.values():
+            for evs in M.voices.values():
+                for e in evs: e.flags.discard('bound')
     if assumed: log(f'no `players` mark, assumed a2 ({len(assumed)}): ' + ', '.join(assumed))
     return replace(score, parts=parts), new
 

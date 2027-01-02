@@ -82,10 +82,17 @@ def run(score: Score, rng=None, log=print, verbose=False):
     r = _range(rng)
     problems = 0
     warnings = 0
+    printed = {t['m'] for t in table}
     for e in piece.errors:
+        if piece.cut_slurs.get(e) in printed: continue      # slur from or to a page that is not transcribed yet
         log('PARSE ' + e); problems += 1
     det_f = detected(score, kinds=('filled',), table=table, order=order)
     det_fh = detected(score, kinds=('filled', 'hollow'), table=table, order=order)
+    for m, M in sorted(piece.measures.items()):
+        for word, names in (('dyn', M.part_dyn), ('way', M.ways)):
+            for name in names:
+                if name not in score.parts:
+                    log(f'm{m} {word}: unknown part {name!r} (declare it in score.yaml parts)'); problems += 1
     for T in table:
         m = T['m']
         if r and not (r[0] <= m <= r[1]):

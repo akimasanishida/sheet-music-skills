@@ -59,7 +59,7 @@ Clef changes: every mid-system clef must be in `clefs` (the clef at a system sta
 current one and needs no entry).
 
 ## 3. Transcribe (visual reading)
-For each measure read rhythm, rests, dots, ties, tuplets, grace notes, accidentals, ornaments,
+For each measure read rhythm, rests, dots, ties, slurs, tuplets, grace notes, accidentals, ornaments,
 dynamics from `overlays/` and zooms:
 ```
 uv run scoremidi zoom scores/<name>/score.yaml --measure 15 [--to 16] [--staff 0] --scale 1.5
@@ -119,7 +119,7 @@ Context is the bottleneck. The parent:
 4. each worker writes only `pages/p<NN>.txt` (score.yaml: `transcription: [pages/p*.txt]`) and reports
    proposed score.yaml fixes (clefs/bars/8va/staff maps) — the parent applies them and re-runs
    `analyze --pages N`;
-5. runs full `verify`, on scans `scripts/recheck_long.py` and `scripts/recheck_accidentals.py` (LESSONS.md), `scripts/page_ties.py` for ties across page breaks (look at them with `scripts/tie_sheet.py`), then `midi`, `render`, spot-checks the rendering.
+5. runs full `verify`, on scans `scripts/recheck_long.py` and `scripts/recheck_accidentals.py` (LESSONS.md), `scripts/page_ties.py` for ties across page breaks (look at them with `scripts/tie_sheet.py`), compares the `way`s reported as still in force with the next page (a worker sees only its own page; end or repeat them where needed), then `midi`, `render`, spot-checks the rendering.
 
 ### Dense orchestral pages (20+ staves, spacing ~20 px) — worker procedure
 - **Never read a whole page**: at 22 staves it is unreadable. Work per instrument group and measure
