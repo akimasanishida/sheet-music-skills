@@ -118,3 +118,16 @@ def test_slur_keeps_its_voice_over_the_barline(tmp_path):
     sc, piece = _split_staves(tmp_path, 'm1 Vn1.2: C4:4:(\nm1 Vn1.1: C5:4\nm2 Vn1.1: D5:4\nm2 Vn1.2: D4:4:)\n', ['Fl', 'Vn1'])
     errors = []
     assert len(notation.bound(piece, errors)) == 1 and not errors
+
+
+def test_slur_of_both_players_that_ends_in_one_voice(tmp_path):
+    def slurred(text):
+        sc, piece = _expand(tmp_path, text)
+        errors = []; b = notation.bound(piece, errors); assert not errors, errors
+        assert not any('bound' in e.flags for M in piece.measures.values() for evs in M.voices.values() for e in evs)
+        return {k: [e.pitches[0] for m in (1, 2, 3) if m in piece.measures for (p, _), evs in piece.measures[m].voices.items() if p == k for e in evs if id(e) in b] for k in ('Hn1', 'Hn2')}
+    a2 = 'm1 players Hn12: 0:a2\n'
+    assert slurred(a2 + 'm1 Hn12: C4:2 D4:2:(\nm2 Hn12.1: F4:2 E4:2:)\nm2 Hn12.2: F4:2 D4:2\nm3 Hn12.1: E4:4\nm3 Hn12.2: C4:4\n') == {'Hn1': ['D4', 'F4'], 'Hn2': ['D4']}
+    assert slurred('m1 Hn12.1: C5:4:(\nm1 Hn12.2: C4:4\nm2 Hn12: D5+D4:2 E5+E4:2:)\n') == {'Hn1': ['C5', 'D5'], 'Hn2': ['D4']}
+    assert slurred('m1 players Hn12: 0:a2 2:1\nm1 Hn12: C4:1:( D4:1 E4:1 F4:1:)\n') == {'Hn1': ['C4', 'D4', 'E4'], 'Hn2': ['C4']}
+    assert slurred(a2 + 'm1 Hn12: C4:1:( D4:1:):( E4:2:)\n') == {'Hn1': ['C4', 'D4'], 'Hn2': ['C4', 'D4']}

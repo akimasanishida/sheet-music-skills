@@ -50,7 +50,7 @@ m13 ignore staff14@3338         # detected "head" that is no note (beam blob, sm
 | `st` | staccato (50 % length) |
 | `ten` | full length |
 | `acc` | accent (+18 velocity) |
-| `(` `)` | first and last note of a slur: `C5:1:( D5:.5 E5:.5:)`. Every note from `(` up to the one before `)` is joined to the next one. May cross barlines, also into another voice of the part when the next bar is split differently (`m1 RH.2: … D4:1:(` then `m2 RH: E4:4:)`; a chord with `(` may end as `)` in both voices); one note can end a slur and begin the next (`E5:1:):(`). A rest inside a slur, a missing `)` or a second `(` is reported (not when the slur comes from or runs to a page that is not transcribed yet). A tie is no slur: write `~`; a slur over tied notes has both |
+| `(` `)` | first and last note of a slur: `C5:1:( D5:.5 E5:.5:)`. Every note from `(` up to the one before `)` is joined to the next one. May cross barlines, also into another voice of the part when the next bar is split differently (`m1 RH.2: … D4:1:(` then `m2 RH: E4:4:)`; a chord with `(` may end as `)` in both voices). One printed slur over two voices: mark both; one note can end a slur and begin the next (`E5:1:):(`). A rest inside a slur, a missing `)` or a second `(` is reported (not when the slur comes from or runs to a page that is not transcribed yet). A tie is no slur: write `~`; a slur over tied notes has both |
 | `stst` | staccatissimo, wedge (30 % length) |
 | `marc` `sf` `fp` | marcato (^), sforzando (sf, sfz, fz), fortepiano: in the MIDI like `acc`; kept apart for programs that play them differently |
 | `~` | tie into the next note of the same pitch in the same part (also across barlines; chain allowed; the next note must start where the tied one ends — a dangling tie never swallows a later note). On a chord the flag ties every pitch; for a partial tie put `~` after the pitch instead (`A3~+G4:1`). Only for a real tie: an arc joining two heads of the same pitch that are adjacent in that voice. An arc spanning several notes, or starting on a different pitch (trill C5·B4 then B4), is a slur: write `(` `)`, not `~` |
@@ -68,7 +68,8 @@ voice (`m52 RH.2: F5:1:x r:3`); a head the detector places at the wrong position
 `m9 dyn Vn1: 0:56 2:64->96` then `m10 dyn Vn1: 0:96`. BEAT counts quarters from 0. A level holds until the next entry of that
 part; a ramp `a->b` runs up to it, so always write an entry where the hairpin ends. From its first entry on the part follows only its own
 entries; `BEAT:all` gives it back to the general `dyn` (the bar length as BEAT = the end of the bar: `2:64->96 4:all`). Use the general `dyn` for what all parts share and this for what differs
-(a solo over an accompaniment, hairpins in single parts, `sf` bars).
+(a solo over an accompaniment, hairpins in single parts, `sf` bars). Where the staff of a player changes, e.g. from `Fl` to an own
+staff `Fl2` or back, write the level again.
 
 ## `way` (lasting instructions)
 `m9 way Vn1: 0:pizz 2:arco`: holds until ended by another word of the same row:

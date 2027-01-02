@@ -16,7 +16,7 @@ from fractions import Fraction
 
 from .analyze import measures as measure_table
 from .common import Part, Score, midi_of, staff_map
-from .notation import Event
+from .notation import Event, bound
 
 
 def _merge_split_chords(v1, v2):
@@ -56,6 +56,42 @@ def _split_lone_chords(v1, v2):
     return out
 
 
+def _slurs_per_player(new, players):
+    """Write the slurs anew for the players of shared staves: a slur of both players may end in one printed voice only, and would stay
+    open for the other player. Notes marked `bound` (slurred into the next one in the print) stay so while the player has a next note."""
+    last, before = {}, None                        # player -> [(voice's events, index)] of the notes waiting for their next one
+    def close(evs, i):                             # nothing follows: the slur ends here
+        f = evs[i].flags
+        evs[i] = replace(evs[i], flags=f - {'('} if '(' in f else f | {')'})
+    for m in sorted(k for k, M in new.measures.items() if M.voices):
+        voices = new.measures[m].voices
+        for player in players:
+            here = sorted(k for k in voices if k[0] == player)
+            was = last.pop(player, {})
+            if before != m - 1 or not here:
+                for w in was.values(): close(*w)
+                was = {}
+            for k in [k for k in was if k not in here]:       # the voice is not written here: another one takes over
+                to = next((h for h in here if h not in was and not voices[h][0].rest), None)
+                if to: was[to] = was.pop(k)
+                else: close(*was.pop(k))
+            for k in here:
+                evs, on = voices[k], was.get(k)
+                for i, e in enumerate(evs):
+                    if e.rest:
+                        if on: close(*on)
+                        on = None; continue
+                    go = 'bound' in e.flags
+                    f = set(e.flags) - {'(', ')', 'bound'}
+                    if on and (not go or '(' in e.flags): f.add(')')
+                    if go and (not on or '(' in e.flags): f.add('(')
+                    evs[i] = replace(e, flags=f); on = (evs, i) if go else None
+                if on: last.setdefault(player, {})[k] = on
+        before = m
+    for was in last.values():
+        for w in was.values(): close(*w)
+
+
 def expand(score: Score, piece, log=print):
     cfg = score.raw['players']
     parts, ch, port = {}, 0, 0
@@ -69,6 +105,11 @@ def expand(score: Score, piece, log=print):
             o['channel'], o['port'] = ch, port; ch += 1
         parts[name] = Part(name=name, staff=0, **o)
     new = copy.deepcopy(piece)
+    slurred = bound(new)
+    for M in new.measures.values():
+        for evs in M.voices.values():
+            for e in evs:
+                if id(e) in slurred: e.flags.add('bound')
     pos = {t['m']: (t['page'], t['sys']) for t in measure_table(score)}
     state, page, assumed = {}, None, []
     for m in sorted(new.measures):
@@ -125,6 +166,12 @@ def expand(score: Score, piece, log=print):
                     if who: table.setdefault(who, []).extend(marks)
         for part, marks in M.players.items():      # also in bars where the part rests or has two voices
             for _, w in sorted(marks): state[part] = w
+    if slurred:
+        shared = {w for who in cfg['parts'].values() if len(who) == 2 and who[0] for w in who}
+        _slurs_per_player(new, [p for p in parts if p in shared])
+        for M in new.measures.values():
+            for evs in M.voices.values():
+                for e in evs: e.flags.discard('bound')
     if assumed: log(f'no `players` mark, assumed a2 ({len(assumed)}): ' + ', '.join(assumed))
     return replace(score, parts=parts), new
 
