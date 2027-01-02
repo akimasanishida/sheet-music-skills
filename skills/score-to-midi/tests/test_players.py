@@ -91,3 +91,30 @@ def test_dynamics_and_ways_follow_the_players(tmp_path):
     n = midi.build(sc, piece)[0]
     for k in ('Hn1', 'Hn2'):
         assert {x[3] for x in n[k]} == {40} and n[k][0][1] == 960 and notation.ways_at(piece, k, 1, 0) == {'stopped'}
+
+
+def _split_staves(tmp_path, text, staves):
+    """Fl = flutes 1.2 on one staff; Fl2 = flute 2 on pages where it has its own. staves: staff_maps entry of the page"""
+    import unittest.mock as um
+    S = load_score(Path(__file__).with_name('data_players.yaml'))
+    S.parts = {k: Part(name=k, staff=i, program=73) for i, k in enumerate(('Fl', 'Fl2', 'Vn1'))}
+    S.raw = {'staff_maps': {'p1': staves}, 'players': {
+        'tracks': {k: {} for k in ('Fl1', 'Fl2', 'Vn1')}, 'parts': {'Fl': ['Fl1', 'Fl2'], 'Fl2': [None, 'Fl2'], 'Vn1': ['Vn1']}}}
+    f = tmp_path / 't.txt'; f.write_text(text)
+    piece = notation.load([f]); assert not piece.errors
+    with um.patch.object(players, 'measure_table', lambda s: [dict(m=m, page=1, sys=0) for m in (1, 2)]):
+        return players.expand(S, piece, log=lambda *_: None)
+
+
+def test_dynamics_of_player_1_stay_off_a_partner_with_an_own_staff(tmp_path):
+    text = 'm1 dyn Fl2: 0:40\nm1 dyn Fl: 0:90\nm1 way Fl: 0:mute\nm1 Fl: C5:4\nm1 Fl2: A4:4\n'
+    sc, piece = _split_staves(tmp_path, text, ['Fl', 'Fl2', 'Vn1'])
+    n = midi.build(sc, piece)[0]
+    assert n['Fl1'][0][3] == 90 and n['Fl2'][0][3] == 40
+    assert notation.ways_at(piece, 'Fl1', 1, 0) == {'mute'} and not notation.ways_at(piece, 'Fl2', 1, 0)
+
+
+def test_slur_keeps_its_voice_over_the_barline(tmp_path):
+    sc, piece = _split_staves(tmp_path, 'm1 Vn1.2: C4:4:(\nm1 Vn1.1: C5:4\nm2 Vn1.1: D5:4\nm2 Vn1.2: D4:4:)\n', ['Fl', 'Vn1'])
+    errors = []
+    assert len(notation.bound(piece, errors)) == 1 and not errors

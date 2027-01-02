@@ -10,6 +10,7 @@ from . import notation
 from .common import LET, Part, Score, midi_of, parse_pitch
 
 TPQ = 480
+STRINGS = {40, 41, 42, 43, 44, 48, 49}      # GM programs of bowed strings, solo and ensemble
 
 
 def _upper(p):
@@ -146,7 +147,7 @@ def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=(
                 factor = 0.5 if 'st' in e.flags else (1.0 if 'ten' in e.flags else P.legato)
                 factor = .3 if 'stst' in e.flags else factor
                 length = dt - 1 if factor >= 1 else max(1, int(dt * factor))
-                if id(e) in slurred and not e.flags & {'st', 'stst'}: length = dt      # touches the next note
+                if id(e) in slurred and not e.flags & {'st', 'stst'}: length = t0 + int(round((on + du) * TPQ)) - st      # touches the next note
                 for p, tie in zip(e.pitches, e.ties):
                     notes[part].append([st, length, P.drum if P.drum is not None else midi_of(p), v,
                                         tie, st + dt])
@@ -239,19 +240,19 @@ def write(score: Score, out_path=None, measures=None, piece=None, tremolo='notes
     pedal_part = score.raw.get('pedal_part', next(iter(score.parts)))
     tracks = []
     for name, P in score.parts.items():
-        tracks.append((name, P, notes[name]))
+        tracks.append((name, P, notes[name], name))
         if P.double:  # doubling instrument (e.g. contrabass an octave below the cello line)
             D = P.double
             dP = Part(name=f'{name}_double', staff=P.staff, program=D.get('program', P.program),
                       channel=D['channel'], track=D.get('track', f'{P.track or name} (double)'))
             dn = [[st, du, p + D.get('transpose', 0), max(1, min(127, v + D.get('vel_offset', 0))), t]
                   for st, du, p, v, t in notes[name]]
-            tracks.append((dP.name, dP, dn))
-    for i, (name, P, part_notes) in enumerate(tracks):
+            tracks.append((dP.name, dP, dn, name))      # follows the dynamics and ways of its part
+    for i, (name, P, part_notes, src) in enumerate(tracks):
         tr = mido.MidiTrack(); mid.tracks.append(tr)
         ev = []
         tr.append(mido.MetaMessage('track_name', name=P.track or name))
-        if any(Q.port for _, Q, _ in tracks):
+        if any(Q.port for _, Q, *_ in tracks):
             tr.append(mido.MetaMessage('midi_port', port=P.port))
         if i == 0:
             ev.append((0, 0, mido.MetaMessage('set_tempo', tempo=mido.bpm2tempo(tempo0))))
@@ -268,11 +269,11 @@ def write(score: Score, out_path=None, measures=None, piece=None, tremolo='notes
                 elif M.time:
                     ev.append((t0, 0, mido.MetaMessage('time_signature', numerator=M.time[0], denominator=M.time[1])))
         ev.append((0, 0, mido.Message('program_change', program=P.program, channel=P.channel)))
-        if P.program in range(40, 44) and sum(Q.channel == P.channel and Q.port == P.port for _, Q, _ in tracks) == 1:      # pizzicato = GM program 45
+        if P.program in STRINGS and sum(Q.channel == P.channel and Q.port == P.port for _, Q, *_ in tracks) == 1:      # pizzicato = GM program 45
             now = P.program
             for m, t0 in zip(order, starts):          # looked up in every bar: after a repeat the earlier way is back
-                for b in sorted({Fraction(0), *(b for b, _ in piece.measures[m].ways.get(name, []))}):
-                    want = 45 if 'pizz' in notation.ways_at(piece, name, m, b) else P.program
+                for b in sorted({Fraction(0), *(b for b, _ in piece.measures[m].ways.get(src, []))}):
+                    want = 45 if 'pizz' in notation.ways_at(piece, src, m, b) else P.program
                     if want != now: ev.append((t0 + int(round(b * TPQ)), .5, mido.Message('program_change', program=want, channel=P.channel))); now = want
         for st, du, p, v, _ in part_notes:
             ev.append((st, 1, mido.Message('note_on', note=p, velocity=v, channel=P.channel)))
@@ -286,7 +287,7 @@ def write(score: Score, out_path=None, measures=None, piece=None, tremolo='notes
                 ev.append((t + 15, 0, mido.Message('note_off', note=key, velocity=0, channel=P.channel)))
         if cc is not None:
             ev.append((0, 0, mido.Message('control_change', control=11, value=127, channel=P.channel)))
-            for t, val in dynamics_cc(piece, order, starts, end, part_notes, part=name):
+            for t, val in dynamics_cc(piece, order, starts, end, part_notes, part=src):
                 ev.append((t, 0, mido.Message('control_change', control=cc, value=val, channel=P.channel)))
         if name == pedal_part and pedal:
             for t, val in pedal:

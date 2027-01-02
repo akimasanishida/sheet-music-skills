@@ -76,10 +76,11 @@ def expand(score: Score, piece, log=print):
         if m not in pos: continue
         if pos[m][0] != page: page, state = pos[m][0], {}
         printed = {p for p, i in staff_map(score, *pos[m]).items() if i is not None}
-        used = {}
-        def add(player, evs):
-            used[player] = used.get(player, 0) + 1
-            M.voices[(player, used[player])] = evs
+        def add(player, evs, v=1):                 # a staff of one player keeps its voice numbers: slurs follow them over the barline
+            while (player, v) in M.voices: v += 1
+            M.voices[(player, v)] = evs
+        def partner_printed(who):                  # player 2 has an own staff on this page
+            return any(len(w) == 2 and w[0] is None and w[1] == who[1] and q in printed for q, w in cfg['parts'].items())
         for part, w in cfg['parts'].items():
             if len(w) == 2 and w[0] and {v for p, v in old if p == part} == {1, 2}:
                 one = _merge_split_chords(old[part, 1], old[part, 2])
@@ -88,10 +89,9 @@ def expand(score: Score, piece, log=print):
         for (part, voice), evs in old.items():
             who = cfg['parts'].get(part)
             if who is None: raise SystemExit(f'players.parts: {part} missing')
-            if len(who) == 1: add(who[0], evs); continue
-            if who[0] is None: add(who[1], evs); continue
-            partner = next((q for q, w in cfg['parts'].items() if len(w) == 2 and w[0] is None and w[1] == who[1]), None)
-            if partner in printed: add(who[0], evs); continue
+            if len(who) == 1: add(who[0], evs, voice); continue
+            if who[0] is None: add(who[1], evs, voice); continue
+            if partner_printed(who): add(who[0], evs, voice); continue
             both = len({v for p, v in old if p == part}) > 1
             if both or voice > 1:                       # separate voices
                 # voices 1/2 = players 1/2; a chord inside a voice stays with that player
@@ -119,7 +119,9 @@ def expand(score: Score, piece, log=print):
         for table in (M.part_dyn, M.ways):         # printed part -> its players
             old_table = dict(table); table.clear()
             for part, marks in old_table.items():
-                for who in cfg['parts'].get(part, []):
+                to = cfg['parts'].get(part, [])
+                if len(to) == 2 and to[0] and partner_printed(to): to = to[:1]
+                for who in to:
                     if who: table.setdefault(who, []).extend(marks)
         for part, marks in M.players.items():      # also in bars where the part rests or has two voices
             for _, w in sorted(marks): state[part] = w

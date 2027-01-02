@@ -24,7 +24,9 @@ staves top to bottom).
    --staff S --scale 2.5`, or `--page {PAGE} --box x0,y0,x1,y1 --scale 2` for 3-4 staves). Never read the
    whole page. Save turns: run several zooms in one command and read several images at once. Read rhythm, rests, ties, slurs, tuplets, grace notes, accidentals (key signature!), articulation, dynamics.
 3. Write {SCORE_DIR}/pages/p{NN}.txt: one line per measure x part (voices `Part.2:` where
-   rhythms differ), SOUNDING pitches (written + the part's transposition), slurs `(` `)`, `dyn` and `way` directives (`dyn PART:` where a part differs from the rest). Parts that
+   rhythms differ), SOUNDING pitches (written + the part's transposition), slurs `(` `)` (one that runs on to the next page stays open, one that comes from the page before only gets its `)`), `dyn` and `way` directives (`dyn PART:` where a part differs from the rest).
+   `dyn PART:` and `way` run on into later pages: end every `dyn PART:` of this page with `BEAT:all` in its last bar at the latest (BEAT = bar length for
+   the end of the bar), and leave a `way` open only if it really holds on. Parts that
    only rest on this page may be left out. Add the `players` directives for staves shared by two players. Use doublings (Ob/Cl/Vn, Fg/Vc/Cb, Pos3/Tuba) as a check.
 4. Run `uv run scoremidi verify {YAML} --pages {PAGE}` and fix until `problems: 0`. Decide every
    mismatch by zooming; detector errors: `x` flag (missed/misread head) or `m<N> ignore staff<S>@<X>`
@@ -35,5 +37,5 @@ staves top to bottom).
    automatically; re-run verify -- do NOT use x/ignore to paper over a wrong clef. Wrong barline /
    staff map / transposition: do not edit score.yaml; report the exact fix and continue.
 5. Reply in at most 120 words: final verify line, measures done, x/ignore count with one-line reasons,
-   uncertain readings, proposed score.yaml fixes. No file contents.
+   uncertain readings, `way`s still in force at the end of the page (part: word), ways the page ends without showing their start, proposed score.yaml fixes. No file contents.
 ```
