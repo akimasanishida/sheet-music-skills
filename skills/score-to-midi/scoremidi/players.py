@@ -116,6 +116,11 @@ def expand(score: Score, piece, log=print):
                 for k in (0, 1):
                     if not (e.grace and sel[k].rest): out[k].append(sel[k])
             for k in (0, 1): add(who[k], out[k])
+        for table in (M.part_dyn, M.ways):         # printed part -> its players
+            old_table = dict(table); table.clear()
+            for part, marks in old_table.items():
+                for who in cfg['parts'].get(part, []):
+                    if who: table.setdefault(who, []).extend(marks)
         for part, marks in M.players.items():      # also in bars where the part rests or has two voices
             for _, w in sorted(marks): state[part] = w
     if assumed: log(f'no `players` mark, assumed a2 ({len(assumed)}): ' + ', '.join(assumed))

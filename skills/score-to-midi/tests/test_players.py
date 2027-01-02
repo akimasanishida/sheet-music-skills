@@ -84,3 +84,10 @@ def test_layered_strings(tmp_path):
     n = {t.name: [m.note for m in t if m.type == 'note_on'] for t in f.tracks[1:]}
     assert n['Violins 1 Long'] == [0, 72, 74, 76, 77, 72, 74, 76, 77]
     assert n['Violins 1 Spiccato'] == [1, 72, 74, 74, 76]              # f eighths and p sixteenths, not the p eighth
+
+
+def test_dynamics_and_ways_follow_the_players(tmp_path):
+    sc, piece = _expand(tmp_path, 'm1 dyn Hn12: 0:40\nm1 way Hn12: 0:stopped\nm1 players Hn12: 0:a2\nm1 Hn12: C4:2:( D4:2:)\n')
+    n = midi.build(sc, piece)[0]
+    for k in ('Hn1', 'Hn2'):
+        assert {x[3] for x in n[k]} == {40} and n[k][0][1] == 960 and notation.ways_at(piece, k, 1, 0) == {'stopped'}

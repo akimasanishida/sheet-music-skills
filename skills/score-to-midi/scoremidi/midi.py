@@ -32,7 +32,8 @@ def measure_order(piece, expand_repeats):
     return out
 
 
-def velocity_fn(piece, order, starts):
+def velocity_fn(piece, order, starts, part=None):
+    """(measure, beat) -> velocity from the `dyn` directives; with `part`, its own (`dyn Vn1: ...`) go first"""
     anchors = [(m, piece.measures[m].dyn) for m in sorted(piece.measures) if piece.measures[m].dyn]
 
     def vel(m, beat):
@@ -47,7 +48,25 @@ def velocity_fn(piece, order, starts):
         span = sum(piece.bar_length(k) for k in range(am, end) if k in piece.measures) or Fraction(1)
         pos = sum(piece.bar_length(k) for k in range(am, m) if k in piece.measures) + beat
         return int(round(v0 + (v1 - v0) * float(pos / span)))
-    return vel
+    own = [(m, b, d) for m in sorted(piece.measures) for b, d in sorted(piece.measures[m].part_dyn.get(part, []), key=lambda x: x[0])]
+    if not own:
+        return vel
+    at, t = {}, Fraction(0)              # where each measure starts, as written (quarters)
+    for m in sorted(piece.measures):
+        at[m] = t; t += piece.bar_length(m)
+    marks = [(at[m] + b, d) for m, b, d in own]
+
+    def part_vel(m, beat):
+        x = at[m] + beat
+        i = bisect.bisect_right([p for p, _ in marks], x) - 1
+        if i < 0 or marks[i][1] is None:
+            return vel(m, beat)
+        (v0, v1), a = marks[i][1], marks[i][0]
+        if v1 is None:
+            return v0
+        b = marks[i + 1][0] if i + 1 < len(marks) else t
+        return int(round(v0 + (v1 - v0) * float((x - a) / (b - a or 1))))
+    return part_vel
 
 
 def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=()):
@@ -61,7 +80,8 @@ def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=(
         starts.append(t)
         t += int(round(piece.bar_length(m) * TPQ))
     end = t
-    vel = velocity_fn(piece, order, starts)
+    vels = {name: velocity_fn(piece, order, starts, name) for name in score.parts}
+    slurred = notation.bound(piece)
     notes = {name: [] for name in score.parts}
     pedal = []
     for m, t0 in zip(order, starts):
@@ -70,7 +90,7 @@ def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=(
             P = score.parts.get(part)
             if P is None:
                 continue
-            steal = Fraction(0)
+            steal = Fraction(0); vel = vels[part]
             # trailing grace notes (Nachschlag, e.g. a trill ending G5 A5 after A5:4:tr) are taken
             # from the end of the preceding note instead of delaying the next bar
             last = max((i for i, e in enumerate(evs) if not e.grace), default=-1)
@@ -104,7 +124,7 @@ def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=(
                 elif steal:
                     on, du = e.onset + steal, du - steal; steal = Fraction(0)
                 st = t0 + int(round(on * TPQ)); dt = int(round(du * TPQ))
-                v = vel(m, e.onset) + P.vel_offset + (18 if 'acc' in e.flags else 0)
+                v = vel(m, e.onset) + P.vel_offset + (18 if e.flags & {'acc', 'marc', 'sf', 'fp'} else 0)
                 v = max(1, min(127, v))
                 if 'tr' in e.flags or 'trl' in e.flags:
                     p = e.pitches[0]; up = e.trill_upper or _upper(p)
@@ -124,7 +144,9 @@ def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=(
                                                 tie and k == n - 1, st + (k + 1) * step])
                     continue
                 factor = 0.5 if 'st' in e.flags else (1.0 if 'ten' in e.flags else P.legato)
+                factor = .3 if 'stst' in e.flags else factor
                 length = dt - 1 if factor >= 1 else max(1, int(dt * factor))
+                if id(e) in slurred and not e.flags & {'st', 'stst'}: length = dt      # touches the next note
                 for p, tie in zip(e.pitches, e.ties):
                     notes[part].append([st, length, P.drum if P.drum is not None else midi_of(p), v,
                                         tie, st + dt])
@@ -163,10 +185,10 @@ def build(score: Score, piece=None, measures=None, tremolo='notes', hold_parts=(
     return notes, pedal, order, starts, end, piece
 
 
-def dynamics_cc(piece, order, starts, end, part_notes, lead=20):
+def dynamics_cc(piece, order, starts, end, part_notes, lead=20, part=None):
     """[(tick, value)] for a dynamics controller (CC1): the `dyn` curve sampled every 1/16, set `lead` ticks early so
     that a note starting there already has it, plus a short swell (one 1/8) on accented notes."""
-    vel = velocity_fn(piece, order, starts)
+    vel = velocity_fn(piece, order, starts, part)
     step = TPQ // 4
     grid = {}
     for m, t0 in zip(order, starts):
@@ -246,6 +268,12 @@ def write(score: Score, out_path=None, measures=None, piece=None, tremolo='notes
                 elif M.time:
                     ev.append((t0, 0, mido.MetaMessage('time_signature', numerator=M.time[0], denominator=M.time[1])))
         ev.append((0, 0, mido.Message('program_change', program=P.program, channel=P.channel)))
+        if P.program in range(40, 44) and sum(Q.channel == P.channel and Q.port == P.port for _, Q, _ in tracks) == 1:      # pizzicato = GM program 45
+            now = P.program
+            for m, t0 in zip(order, starts):          # looked up in every bar: after a repeat the earlier way is back
+                for b in sorted({Fraction(0), *(b for b, _ in piece.measures[m].ways.get(name, []))}):
+                    want = 45 if 'pizz' in notation.ways_at(piece, name, m, b) else P.program
+                    if want != now: ev.append((t0 + int(round(b * TPQ)), .5, mido.Message('program_change', program=want, channel=P.channel))); now = want
         for st, du, p, v, _ in part_notes:
             ev.append((st, 1, mido.Message('note_on', note=p, velocity=v, channel=P.channel)))
             ev.append((st + du, 0, mido.Message('note_off', note=p, velocity=0, channel=P.channel)))
@@ -258,7 +286,7 @@ def write(score: Score, out_path=None, measures=None, piece=None, tremolo='notes
                 ev.append((t + 15, 0, mido.Message('note_off', note=key, velocity=0, channel=P.channel)))
         if cc is not None:
             ev.append((0, 0, mido.Message('control_change', control=11, value=127, channel=P.channel)))
-            for t, val in dynamics_cc(piece, order, starts, end, part_notes):
+            for t, val in dynamics_cc(piece, order, starts, end, part_notes, part=name):
                 ev.append((t, 0, mido.Message('control_change', control=cc, value=val, channel=P.channel)))
         if name == pedal_part and pedal:
             for t, val in pedal:

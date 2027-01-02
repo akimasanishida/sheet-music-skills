@@ -22,9 +22,9 @@ staves top to bottom).
    pitches with the configured clefs; `(o)` hollow, `?` uncertain).
 2. Zoom per instrument group, 2-3 bars at a time (`uv run scoremidi zoom {YAML} --measure N --to N+1
    --staff S --scale 2.5`, or `--page {PAGE} --box x0,y0,x1,y1 --scale 2` for 3-4 staves). Never read the
-   whole page. Save turns: run several zooms in one command and read several images at once. Read rhythm, rests, ties, tuplets, grace notes, accidentals (key signature!), dynamics.
+   whole page. Save turns: run several zooms in one command and read several images at once. Read rhythm, rests, ties, slurs, tuplets, grace notes, accidentals (key signature!), articulation, dynamics.
 3. Write {SCORE_DIR}/pages/p{NN}.txt: one line per measure x part (voices `Part.2:` where
-   rhythms differ), SOUNDING pitches (written + the part's transposition), `dyn` directives. Parts that
+   rhythms differ), SOUNDING pitches (written + the part's transposition), slurs `(` `)`, `dyn` and `way` directives (`dyn PART:` where a part differs from the rest). Parts that
    only rest on this page may be left out. Add the `players` directives for staves shared by two players. Use doublings (Ob/Cl/Vn, Fg/Vc/Cb, Pos3/Tuba) as a check.
 4. Run `uv run scoremidi verify {YAML} --pages {PAGE}` and fix until `problems: 0`. Decide every
    mismatch by zooming; detector errors: `x` flag (missed/misread head) or `m<N> ignore staff<S>@<X>`

@@ -17,6 +17,8 @@ m20 tempo 120
 m1 repeat_start                 # with score.yaml expand_repeats: true the section is played twice
 m8 repeat_end                   # (a repeat_end without a preceding repeat_start goes back to the first measure)
 m9 repeat_start                 # next section, e.g. K.545: m28 repeat_end, m29 repeat_start, m73 repeat_end
+m9 dyn Vn1: 0:56 2:64->96       # dynamics of one part, at beats (see below)
+m9 way Vn1: 0:pizz 2:arco       # how one part plays from there on (see below)
 m60 players Hn12: 0:a2 2:1      # shared staff: from beat 0 both players in unison, from beat 2 only player 1
 m13 ignore staff14@3338         # detected "head" that is no note (beam blob, smudge): staffN@X as printed by verify
 ```
@@ -33,7 +35,7 @@ m13 ignore staff14@3338         # detected "head" that is no note (beam blob, sm
   `1/6` (sextuplet sixteenth), `1/8` (32nd). A chord is one token: `C4+E4+G4:1`.
 - Each voice must add up exactly to the bar length; pad with rests. **Grace notes (`g`) are never
   counted** in the bar length, whatever DUR they carry.
-- Directives are only those shown above (`tempo`, `time`, `dyn`, `pedal`, `players`, `repeat_start`,
+- Directives are only those shown above (`tempo`, `time`, `dyn`, `way`, `pedal`, `players`, `repeat_start`,
   `repeat_end`, `ignore`). `dyn` takes MIDI velocities, not letters: use roughly pp 40, p 56, mp 64, mf 76,
   f 96, ff 110; cresc./dim. = a ramp `a->b` up to the next `dyn`. There is no `clef`/`key` directive:
   clefs live in score.yaml, the key signature is applied by writing accidentals into every pitch.
@@ -48,6 +50,9 @@ m13 ignore staff14@3338         # detected "head" that is no note (beam blob, sm
 | `st` | staccato (50 % length) |
 | `ten` | full length |
 | `acc` | accent (+18 velocity) |
+| `(` `)` | first and last note of a slur: `C5:1:( D5:.5 E5:.5:)`. Every note from `(` up to the one before `)` is joined to the next one. May cross barlines; one note can end a slur and begin the next (`E5:1:):(`). A rest inside a slur, a missing `)` or a second `(` is reported. A tie is no slur: write `~`; a slur over tied notes has both |
+| `stst` | staccatissimo, wedge (30 % length) |
+| `marc` `sf` `fp` | marcato (^), sforzando (sf, sfz, fz), fortepiano: in the MIDI like `acc`; kept apart for programs that play them differently |
 | `~` | tie into the next note of the same pitch in the same part (also across barlines; chain allowed; the next note must start where the tied one ends — a dangling tie never swallows a later note). On a chord the flag ties every pitch; for a partial tie put `~` after the pitch instead (`A3~+G4:1`). Only for a real tie: an arc joining two heads of the same pitch that are adjacent in that voice. An arc spanning several notes, or starting on a different pitch (trill C5·B4 then B4), is a slur: no flag |
 | `g` | grace note: takes no bar time. DUR = the printed value (a small 16th = `1/4`, 8th = `1/2`) and is the time it really sounds. Before a note (appoggiatura/acciaccatura): played on that note's beat, the main note starts DUR later. At the **end of a voice** after the last real note (Nachschlag, e.g. the two small notes closing a trill: `A5:4:tr G5:1/4:g A5:1/4:g`): taken from the end of the preceding note, so the next bar is not delayed |
 | `s<N>` | this note is printed on system staff N (cross-staff writing) |
@@ -58,6 +63,17 @@ notes, e.g. K.545 m23 turn `B5:1/8 A5:1/8 G#5:1/8 A5:1/8`. `x` removes the **who
 comparison, and only on the transcription side: to exclude one note of a chord, move it to another
 voice (`m52 RH.2: F5:1:x r:3`); a head the detector places at the wrong position cannot be excused with
 `x` — fix the geometry (score.yaml, or the package) instead.
+
+## Dynamics of one part (`dyn PART:`)
+`m9 dyn Vn1: 0:56 2:64->96` then `m10 dyn Vn1: 0:96`. BEAT counts quarters from 0. A level holds until the next entry of that
+part; a ramp `a->b` runs up to it, so always write an entry where the hairpin ends. From its first entry on the part follows only its own
+entries; `BEAT:all` gives it back to the general `dyn`. Use the general `dyn` for what all parts share and this for what differs
+(a solo over an accompaniment, hairpins in single parts, `sf` bars).
+
+## `way` (lasting instructions)
+`m9 way Vn1: 0:pizz 2:arco`: holds until ended by another word of the same row:
+`pizz` / `arco` · `mute` (con sordino) / `open` (senza) · `pont` / `tasto` / `ord` · `stopped` (gestopft, +) / `natural`.
+In the MIDI only `pizz` is heard (GM program 45), and only when the part has a channel of its own.
 
 ## `players` (two instruments on one staff)
 Staves such as `Fl 1.2` or `Hn12` are later split into one track per player, so record who plays every **single line**:

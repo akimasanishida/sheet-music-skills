@@ -9,6 +9,8 @@
     m9 tempo 120
     m9 dyn 64                 velocity from m9 on
     m9 dyn 64->96             crescendo from m9 to the next dyn directive
+    m9 dyn Vn1: 0:56 2:64->96 the same for one part, at beat offsets; holds until the part's next entry (`all` = back to the line above)
+    m9 way Vn1: 0:pizz 2:arco how a part plays from there on (WAYS)
     m1 pedal 0:down 3.75:up   sustain pedal at beat offsets (quarters) inside the bar
     m1 repeat_start / m8 repeat_end
 
@@ -16,7 +18,8 @@ Token: PITCH[+PITCH...]:DUR[:flag...]   PITCH sounding, e.g. C#5, Bb3; DUR in qu
        r:DUR rest.   flags: tr (trill from upper note), trl (trill from the note), st (staccato),
        acc (accent), ~ (tie to next same pitch, also across bars; `A3~+F4:1` ties only A3), g (grace: takes no bar time,
        steals DUR from the following note), s<N> (head printed on system staff N, for cross-staff
-       notes), ten (tenuto/full length), x (not checked against detection).
+       notes), ten (tenuto/full length), x (not checked against detection),
+       ( and ) (first and last note of a slur), stst (staccatissimo), marc (marcato), sf (sforzando), fp (fortepiano).
 """
 from __future__ import annotations
 
@@ -27,7 +30,9 @@ from pathlib import Path
 
 from .common import parse_pitch
 
-KNOWN_FLAGS = {'tr', 'trl', 'trem', 'st', 'acc', '~', 'g', 'ten', 'x', 'fermata'}
+KNOWN_FLAGS = {'tr', 'trl', 'trem', 'st', 'acc', '~', 'g', 'ten', 'x', 'fermata', '(', ')', 'stst', 'marc', 'sf', 'fp'}
+# lasting instructions, each ended by the ones after it in its row
+WAYS = (('pizz', 'arco'), ('mute', 'open'), ('pont', 'tasto', 'ord'), ('stopped', 'natural'))
 UPPER_RE = re.compile(r'u([A-G](?:##|bb|#|b)?-?\d)')   # `Gb5:4:tr:uAb5` = trill with Ab5
 
 
@@ -78,6 +83,8 @@ class Measure:
     repeat_start: bool = False
     repeat_end: bool = False
     players: dict = field(default_factory=dict)  # part -> [(beat, 'a2'|'1'|'2')] who plays a shared staff
+    part_dyn: dict = field(default_factory=dict)  # part -> [(beat, (v0, v1) | None)]  None = back to the general dyn
+    ways: dict = field(default_factory=dict)     # part -> [(beat, word of WAYS)]
     ignore: list = field(default_factory=list)  # [(staff_idx, x)] detected heads that are not notes
 
 
@@ -96,6 +103,52 @@ class Piece:
             if self.measures[k].time:
                 t = self.measures[k].time
         return Fraction(4 * t[0], t[1])
+
+
+def bound(piece: Piece, errors=None) -> set:
+    """ids of the events slurred into the next note of their voice. A rest ends a slur (and is an error)."""
+    out, state = set(), {}
+    say = (errors if errors is not None else []).append
+    for m in sorted(piece.measures):
+        for key, on in state.items():
+            if on and key not in piece.measures[m].voices:
+                say(f'm{m} {key[0]}: nothing written inside the slur that starts in m{on}')
+                state[key] = None
+        for key, evs in piece.measures[m].voices.items():
+            for e in evs:
+                on = state.get(key)
+                if e.rest:
+                    if on: say(f'm{m} {key[0]}: a rest inside the slur that starts in m{on}')
+                    state[key] = None
+                    continue
+                if ')' in e.flags:
+                    if not on: say(f'm{m} {key[0]}: `)` without `(`')
+                    on = None
+                if '(' in e.flags:
+                    if on: say(f'm{m} {key[0]}: `(` inside the slur that starts in m{on}')
+                    on = m
+                state[key] = on
+                if on: out.add(id(e))
+    for (part, _), on in state.items():
+        if on: say(f'm{on} {part}: this slur never ends')
+    return out
+
+
+def ways_at(piece: Piece, part: str, m: int, beat) -> set:
+    """the lasting instructions (WAYS) in force for a part at a beat; the plain ones (arco, open, ...) are left out"""
+    now = {}
+    for k in sorted(piece.measures):
+        if k > m: break
+        for b, w in sorted(piece.measures[k].ways.get(part, []), key=lambda x: x[0]):
+            if k == m and b > beat: break
+            row = next(r for r in WAYS if w in r)
+            now[row] = w
+    return {w for r, w in now.items() if w != r[-1]}
+
+
+def _dyn(spec):
+    a, _, b = spec.partition('->')
+    return int(a), int(b) if b else None
 
 
 LINE_RE = re.compile(r'^m(\d+)\s+(.*)$')
@@ -158,11 +211,24 @@ def load(files) -> Piece:
             elif word == 'tempo':
                 M.tempo = float(rest.split()[1])
             elif word == 'dyn':
-                spec = rest.split()[-1]
-                if '->' in spec:
-                    a, b = spec.split('->'); M.dyn = (int(a), int(b))
+                words = rest.split()[1:]
+                if words and words[0].endswith(':'):   # m9 dyn Vn1: 0:56 2:64->96
+                    for tok in words[1:]:
+                        b, _, spec = tok.partition(':')
+                        if not re.fullmatch(r'[\d./]+', b) or not re.fullmatch(r'\d+(->\d+)?|all', spec):
+                            piece.errors.append(f'{lid}: bad dyn item {tok!r} (want BEAT:V, BEAT:V->V or BEAT:all)'); continue
+                        M.part_dyn.setdefault(words[0][:-1], []).append((Fraction(b), None if spec == 'all' else _dyn(spec)))
+                elif not words or not re.fullmatch(r'\d+(->\d+)?', words[-1]):
+                    piece.errors.append(f'{lid}: bad dyn {rest!r} (want `dyn V`, `dyn V->V` or `dyn PART: BEAT:V`)')
                 else:
-                    M.dyn = (int(spec), None)
+                    M.dyn = _dyn(words[-1])
+            elif word == 'way':   # m9 way Vn1: 0:pizz 2:arco
+                part, *toks = rest.split()[1:]
+                for tok in toks:
+                    b, _, w = tok.partition(':')
+                    if not re.fullmatch(r'[\d./]+', b) or not any(w in r for r in WAYS):
+                        piece.errors.append(f'{lid}: bad way item {tok!r} (want BEAT:{"|".join(x for r in WAYS for x in r)})'); continue
+                    M.ways.setdefault(part.rstrip(':'), []).append((Fraction(b), w))
             elif word == 'pedal':
                 for tok in rest.split()[1:]:
                     b, what = tok.split(':')
@@ -199,4 +265,5 @@ def load(files) -> Piece:
                 M.voices[(part, voice)] = evs
             else:
                 piece.errors.append(f'{lid}: unknown directive {word!r}')
+    bound(piece, piece.errors)
     return piece

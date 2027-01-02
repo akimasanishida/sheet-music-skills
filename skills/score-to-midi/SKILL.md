@@ -59,7 +59,7 @@ Clef changes: every mid-system clef must be in `clefs` (the clef at a system sta
 current one and needs no entry).
 
 ## 3. Transcribe (visual reading)
-For each measure read rhythm, rests, dots, ties, tuplets, grace notes, accidentals, ornaments,
+For each measure read rhythm, rests, dots, ties, slurs, tuplets, grace notes, accidentals, ornaments,
 dynamics from `overlays/` and zooms:
 ```
 uv run scoremidi zoom scores/<name>/score.yaml --measure 15 [--to 16] [--staff 0] --scale 1.5
